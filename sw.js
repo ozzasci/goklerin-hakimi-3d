@@ -1,4 +1,4 @@
-const CACHE_NAME = 'goklerin-hakimi-3d-v2';
+const CACHE_NAME = 'goklerin-hakimi-3d-threejs-v1';
 const ASSETS = [
   './',
   './index.html',

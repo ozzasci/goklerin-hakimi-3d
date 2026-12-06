@@ -476,6 +476,9 @@
             <button id="cam3d-btn" class="text-[6px] sm:text-[7px] bg-indigo-950 hover:bg-indigo-900 text-indigo-300 px-1.5 py-1 border border-indigo-400 rounded cursor-pointer" title="3D Derinlik Modu Aç/Kapat">
                 📐 3D
             </button>
+            <button id="safe-bank-btn" class="text-[6px] sm:text-[7px] bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-1.5 py-1 border border-zinc-500 rounded cursor-pointer" title="Arazi Koruması: Açıkken kıyılara ve adalara çarpınca hak gitmez (G)">
+                🛡️ ARAZİ:OFF
+            </button>
             <button id="flir-btn" class="text-[6px] sm:text-[7px] bg-zinc-800 hover:bg-zinc-700 text-emerald-400 px-1.5 py-1 border border-zinc-500 rounded cursor-pointer" title="ASELSAN CATS FLIR Termal Görüş (T)">
                 👁 FLIR
             </button>
@@ -1692,6 +1695,7 @@ class RiverRaidGame {
 
         this.flirThermalActive = false;
         this.cam3dEnabled = true;
+        this.safeTerrainMode = (localStorage.getItem("river_raid_safe_terrain") === "1");
         this.camParallaxX = 0;
         this.lockedTarget = null;
         this.activeMission = null;
@@ -1786,6 +1790,7 @@ class RiverRaidGame {
         this.renderModeUI();
         this.renderUpgradesUI();
         this.bindEvents();
+        this.updateSafeTerrainUI();
         this.renderHighScoreLists();
         this.renderMedalsLists();
         this.initDemoWorld();
@@ -2435,6 +2440,36 @@ class RiverRaidGame {
         }
     }
 
+    updateSafeTerrainUI() {
+        const btn = document.getElementById('safe-bank-btn');
+        if (!btn) return;
+        if (this.safeTerrainMode) {
+            btn.textContent = '🛡️ ARAZİ:ON';
+            btn.classList.add('bg-emerald-950', 'hover:bg-emerald-900', 'border-emerald-400', 'text-emerald-300');
+            btn.classList.remove('bg-zinc-800', 'hover:bg-zinc-700', 'border-zinc-500', 'text-zinc-300');
+        } else {
+            btn.textContent = '🛡️ ARAZİ:OFF';
+            btn.classList.remove('bg-emerald-950', 'hover:bg-emerald-900', 'border-emerald-400', 'text-emerald-300');
+            btn.classList.add('bg-zinc-800', 'hover:bg-zinc-700', 'border-zinc-500', 'text-zinc-300');
+        }
+    }
+
+    toggleSafeTerrain() {
+        this.safeTerrainMode = !this.safeTerrainMode;
+        try { localStorage.setItem('river_raid_safe_terrain', this.safeTerrainMode ? '1' : '0'); } catch (e) {}
+        this.vibrate(15);
+        this.updateSafeTerrainUI();
+        if (this.state === 'PLAYING') {
+            this.floatingTexts.push({
+                x: LOGICAL_W / 2,
+                y: PLAY_HEIGHT / 2 - 20,
+                text: this.safeTerrainMode ? 'ARAZİ KORUMASI: AÇIK' : 'ARAZİ KORUMASI: KAPALI',
+                color: this.safeTerrainMode ? '#4ade80' : '#f87171',
+                life: 55
+            });
+        }
+    }
+
     toggleMusicUI() {
         this.sound.init();
         const isMusicOn = this.sound.toggleMusic();
@@ -2650,6 +2685,7 @@ class RiverRaidGame {
             }
             if (e.code === 'KeyB' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.triggerMegaBomb();
             if (e.code === 'KeyT') this.toggleFlirThermal();
+            if (e.code === 'KeyG') this.toggleSafeTerrain();
             if (e.code === 'KeyF') this.toggleAutoFire();
             if (e.code === 'KeyM') this.toggleMusicUI();
             if (e.code === 'KeyP' || e.code === 'Escape') {
@@ -2793,6 +2829,7 @@ class RiverRaidGame {
 
         document.getElementById('deck-autofire-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); this.toggleAutoFire(); });
         document.getElementById('flir-btn').addEventListener('click', () => this.toggleFlirThermal());
+        document.getElementById('safe-bank-btn').addEventListener('click', () => this.toggleSafeTerrain());
         document.getElementById('top-autofire-btn').addEventListener('click', () => this.toggleAutoFire());
         document.getElementById('hand-btn').addEventListener('click', () => this.toggleHandedness());
 
@@ -3998,13 +4035,15 @@ class RiverRaidGame {
             }
         }
 
-        for (let s of this.slices) {
-            if (s.y + SLICE_H >= py && s.y <= py + ph) {
-                if (px < s.left || (px + pw) > s.right) {
-                    this.player.hasShield = false; this.player.flares = 0; this.killPlayer(); return;
-                }
-                if (s.hasIsland && (px + pw) > s.islandLeft && px < s.islandRight) {
-                    this.player.hasShield = false; this.player.flares = 0; this.killPlayer(); return;
+        if (!this.safeTerrainMode) {
+            for (let s of this.slices) {
+                if (s.y + SLICE_H >= py && s.y <= py + ph) {
+                    if (px < s.left || (px + pw) > s.right) {
+                        this.player.hasShield = false; this.player.flares = 0; this.killPlayer(); return;
+                    }
+                    if (s.hasIsland && (px + pw) > s.islandLeft && px < s.islandRight) {
+                        this.player.hasShield = false; this.player.flares = 0; this.killPlayer(); return;
+                    }
                 }
             }
         }
